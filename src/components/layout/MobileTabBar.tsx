@@ -7,11 +7,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { cn } from '@/lib/utils';
-import { mainNav, mobileTabUrls, settingsNav, type NavItem } from './navItems';
+import { contaNav, mainNav, mobileTabUrls, settingsNav, type NavItem } from './navItems';
 import { themeOptions, userInitials } from './menuOptions';
 
 const tabs = mainNav.filter(i => mobileTabUrls.includes(i.url));
-const moreItems = [...mainNav.filter(i => !mobileTabUrls.includes(i.url)), ...settingsNav];
+const moreItems = [...mainNav.filter(i => !mobileTabUrls.includes(i.url)), ...settingsNav, ...contaNav];
 
 const isActive = (pathname: string, url: string) => pathname === url || pathname.startsWith(`${url}/`);
 

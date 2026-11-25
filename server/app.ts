@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import { SignJWT } from 'jose';
 import { auth } from './auth.js';
+import { PGRST_URL, tokenPostgrest } from './rest-token.js';
 import { servico } from './servico.js';
 import { receberWebhook } from './webhook-entrada.js';
 import { enviarWebhook } from './webhook-saida.js';
@@ -9,27 +9,25 @@ import { canais } from './canais/api.js';
 import { ia } from './ia/api.js';
 import { orbi } from './orbi.js';
 import { agenteChatvolt } from './agente/chatvolt.js';
+import { conexoes } from './conexoes.js';
+import { rotaMcp } from './mcp/index.js';
 
 // O app inteiro atrás de um domínio só (crm.neosoluti.com.br):
-//   /api/auth/*  Better Auth (login, sessão)
+//   /api/auth/*  Better Auth (login, sessão; OAuth do conector MCP em /api/auth/oauth2/*)
+//   /.well-known/*  descoberta do OAuth do conector MCP (docs/MCP.md)
 //   /api/inbound-webhook, /api/fire-webhook  webhooks (server/webhook-*.ts)
 //   /api/push/*  Web Push: chave pública VAPID e inscrição do aparelho
 //   /api/channels/*  WhatsApp (Evolution): webhook e conexões (server/canais/api.ts)
 //   /api/ai/*    credenciais de IA da organização (server/ia/api.ts)
 //   /api/orbi/*  integração com o Orbi: credencial e retorno assinado (server/orbi.ts)
 //   /api/agente/chatvolt/*  ferramentas HTTP da Lara (Chatvolt): Bearer do .env (server/agente/chatvolt.ts)
+//   /mcp         servidor MCP do conector (server/mcp/), com o token do OAuth
+//   /api/conta/conexoes  conexões do usuário com o conector MCP (server/conexoes.ts)
 //   /rest/*      portão do PostgREST: confere a sessão e repassa com um JWT de
 //                60 s (HS256, segredo compartilhado só com o PostgREST, que não
 //                é exposto). Sem sessão, vai sem token e o PostgREST usa anon.
 //   /health
 // O estático (front) entra em server/index.ts; no dev, quem serve é o Vite.
-
-const PGRST_URL = process.env.PGRST_URL ?? 'http://localhost:3000';
-const jwtSecret = () => {
-  const s = process.env.PGRST_JWT_SECRET;
-  if (!s || s.length < 32) throw new Error('PGRST_JWT_SECRET ausente ou curta (mínimo 32)');
-  return new TextEncoder().encode(s);
-};
 
 // O que o postgrest-js manda e o PostgREST lê; o resto (cookie, origin…) fica.
 const HEADERS_PARA_O_REST = ['accept', 'content-type', 'prefer', 'range', 'range-unit', 'accept-profile', 'content-profile'];
@@ -41,6 +39,11 @@ export const app = new Hono();
 app.get('/health', (c) => c.json({ ok: true, commit: process.env.GIT_SHA ?? null }));
 
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+
+// Descoberta do OAuth do conector MCP (docs/MCP.md): metadata do servidor de
+// autorização (RFC 8414 / OIDC) e do recurso protegido /mcp (RFC 9728). Quem
+// responde é o próprio Better Auth (plugin mcp), no onRequest do handler.
+app.get('/.well-known/*', (c) => auth.handler(c.req.raw));
 
 // Webhook de entrada (formulários, Oniplataforma, n8n): público, a chave do
 // inbound_webhooks é a credencial. O Traefik põe o IP real em x-forwarded-for.
@@ -74,6 +77,11 @@ app.route('/api/channels', canais);
 app.route('/api/ai', ia);
 app.route('/api/orbi', orbi);
 app.route('/api/agente/chatvolt', agenteChatvolt);
+app.route('/api/conta/conexoes', conexoes);
+
+// Conector MCP (docs/MCP.md): Bearer do OAuth, não cookie. GET/DELETE do
+// protocolo de 2025 respondem 405 (servidor sem estado).
+app.on(['GET', 'POST', 'DELETE'], '/mcp', (c) => rotaMcp(c.req.raw));
 
 app.get('/api/push/vapid-public-key', (c) => c.json({ key: chavePublicaVapid() }));
 
@@ -106,13 +114,7 @@ app.all('/rest/*', async (c) => {
 
   const sessao = await auth.api.getSession({ headers: req.headers });
   if (sessao?.user) {
-    const token = await new SignJWT({ role: 'authenticated', email: sessao.user.email })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setSubject(sessao.user.id)
-      .setIssuedAt()
-      .setExpirationTime('60s')
-      .sign(jwtSecret());
-    headers.set('authorization', `Bearer ${token}`);
+    headers.set('authorization', `Bearer ${await tokenPostgrest(sessao.user.id, sessao.user.email)}`);
   }
 
   const url = new URL(req.url);

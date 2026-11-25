@@ -5,11 +5,15 @@
 // seguem importando `supabase` daqui sem mudar.
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { createAuthClient } from 'better-auth/client';
+import { oauthProviderClient } from '@better-auth/oauth-provider/client';
 import type { Database } from './types';
 
 const origem = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
 
-const authClient = createAuthClient({ baseURL: origem, basePath: '/api/auth' });
+// oauthProviderClient: no login e no consentimento do conector MCP
+// (docs/MCP.md), leva a query assinada do /authorize (oauth_query) junto, e o
+// servidor devolve para onde o navegador segue (de volta ao Claude).
+export const authClient = createAuthClient({ baseURL: origem, basePath: '/api/auth', plugins: [oauthProviderClient()] });
 
 // ---------- usuário no formato que os componentes já leem ----------
 

@@ -26,6 +26,8 @@ import SettingsPage from "@/pages/SettingsPage";
 import AutomationsPage from "@/pages/AutomationsPage";
 import AcceptInvitePage from "@/pages/AcceptInvitePage";
 import NotFound from "@/pages/NotFound";
+import OAuthConsentPage from "@/pages/OAuthConsentPage";
+import ConexoesPage from "@/pages/ConexoesPage";
 
 
 const queryClient = new QueryClient();
@@ -50,6 +52,8 @@ const App = () => (
               <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
               <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
               <Route path="/invite/:token" element={<AcceptInvitePage />} />
+              {/* Consentimento do conector MCP: só precisa de login, não de organização */}
+              <Route path="/oauth/consent" element={<OAuthConsentPage />} />
 
               {/* Onboarding — auth required, no org */}
               <Route path="/onboarding" element={<OnboardingRoute><OnboardingPage /></OnboardingRoute>} />
@@ -88,6 +92,10 @@ const App = () => (
               } />
               <Route path="/settings/inbound-webhooks/:id" element={
                 <PrivateRoute><MainLayout><InboundWebhookEditPage /></MainLayout></PrivateRoute>
+              } />
+
+              <Route path="/conta/conexoes" element={
+                <PrivateRoute><MainLayout><ConexoesPage /></MainLayout></PrivateRoute>
               } />
 
               {/* Redirect root */}

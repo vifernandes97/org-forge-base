@@ -7,7 +7,7 @@ import { componentTagger } from "lovable-tagger";
 // Em dev, /api/* e /rest/* vão para o mesmo app Hono da produção
 // (server/app.ts), dentro do Vite: um processo só. O PostgREST roda à parte
 // (infra/docker-compose.yml).
-const PREFIXOS = ["/api/", "/rest/", "/health"];
+const PREFIXOS = ["/api/", "/rest/", "/health", "/.well-known/", "/mcp"];
 
 async function paraRequest(req: IncomingMessage): Promise<Request> {
   const url = `http://${req.headers.host ?? "localhost"}${req.url}`;

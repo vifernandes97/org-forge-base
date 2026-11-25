@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, Contact, CheckSquare, Zap, Handshake, Building2, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Settings, Contact, CheckSquare, Zap, Handshake, Building2, type LucideIcon, PlugZap } from 'lucide-react';
 
 export interface NavItem {
   title: string;
@@ -18,6 +18,11 @@ export const mainNav: NavItem[] = [
 export const settingsNav: NavItem[] = [
   { title: 'Automações', url: '/settings/automations', icon: Zap },
   { title: 'Configurações', url: '/settings', icon: Settings },
+];
+
+/** Do usuário, não da organização (no desktop, fica no menu do avatar). */
+export const contaNav: NavItem[] = [
+  { title: 'Conexões', url: '/conta/conexoes', icon: PlugZap },
 ];
 
 /** Tab bar slots on mobile; everything else lives under "Mais". */

@@ -2,7 +2,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Check, LogOut, Moon, Sun } from 'lucide-react';
+import { Check, LogOut, Moon, PlugZap, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@/hooks/use-theme';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -62,6 +62,9 @@ export function Header() {
             <p className="text-xs text-muted-foreground">{user?.email}</p>
           </div>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => navigate('/conta/conexoes')}>
+            <PlugZap className="mr-2 h-4 w-4" /> Conexões
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
             <LogOut className="mr-2 h-4 w-4" /> Sair
           </DropdownMenuItem>

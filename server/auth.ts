@@ -1,7 +1,12 @@
 import { betterAuth } from 'better-auth';
 import { verifyPassword } from 'better-auth/crypto';
+import { jwt } from 'better-auth/plugins';
+import { mcp } from '@better-auth/mcp';
+import { cimd } from '@better-auth/cimd';
+import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import bcrypt from 'bcryptjs';
 import { authPool } from './db.js';
+import { esquemaJwt, esquemaOauth } from './auth-esquema-oauth.js';
 
 // Identidade da app. As tabelas moram no schema app_auth (search_path do
 // papel app_auth_svc), fora do que o PostgREST expõe. A sessão (cookie) é
@@ -22,11 +27,36 @@ const origem = (valor?: string) => {
 
 const baseURL = origem(process.env.BETTER_AUTH_URL);
 
+/** O recurso protegido do conector MCP (docs/MCP.md): o token sai com aud = esta URL. */
+export const MCP_RESOURCE = `${baseURL ?? 'http://localhost:8080'}/mcp`;
+/** Escopos próprios do CRM; o servidor /mcp confere crm:write antes de qualquer escrita. */
+export const ESCOPOS_CRM = ['crm:read', 'crm:write'] as const;
+
 export const auth = betterAuth({
   baseURL,
   secret: process.env.BETTER_AUTH_SECRET,
   basePath: '/api/auth',
   database: authPool(),
+  // O /token do plugin jwt emitiria um JWT a partir do cookie da sessão; o
+  // conector só usa tokens do OAuth (docs/MCP.md).
+  disabledPaths: ['/token'],
+  plugins: [
+    jwt({ disableSettingJwtHeader: true, schema: esquemaJwt }),
+    // Servidor OAuth 2.1 do conector MCP: o Claude se registra (CIMD ou DCR),
+    // a pessoa entra em /login, autoriza em /oauth/consent, e o token vale só
+    // para o /mcp. Cada usuário conecta o próprio Claude.
+    mcp({
+      loginPage: '/login',
+      consentPage: '/oauth/consent',
+      resource: MCP_RESOURCE,
+      scopes: ['openid', 'profile', 'email', 'offline_access', ...ESCOPOS_CRM],
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      clientRegistrationDefaultApplicationType: 'infer',
+      schema: esquemaOauth,
+    }),
+    cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
+  ],
   trustedOrigins: [baseURL, origem(process.env.APP_DEV_ORIGIN)].filter(Boolean) as string[],
   advanced: {
     database: { generateId: 'uuid' },
